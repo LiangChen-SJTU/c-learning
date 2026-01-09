@@ -8,7 +8,11 @@ struct Tensor4D {
     T *data;
 
     Tensor4D(unsigned int const shape_[4], T const *data_) {
+        std::copy_n(shape_, 4, shape);
         unsigned int size = 1;
+        for (int i = 0; i < 4; i++) {
+            size *= shape[i];
+        }
         // TODO: 填入正确的 shape 并计算 size
         data = new T[size];
         std::memcpy(data, data_, size * sizeof(T));
@@ -26,8 +30,35 @@ struct Tensor4D {
     // `others` 长度为 1 但 `this` 长度不为 1 的维度将发生广播计算。
     // 例如，`this` 形状为 `[1, 2, 3, 4]`，`others` 形状为 `[1, 2, 1, 4]`，
     // 则 `this` 与 `others` 相加时，3 个形状为 `[1, 2, 1, 4]` 的子张量各自与 `others` 对应项相加。
-    Tensor4D &operator+=(Tensor4D const &others) {
-        // TODO: 实现单向广播的加法
+    Tensor4D &operator+=(Tensor4D const &others) {        
+        std::size_t s3 = 1;
+        std::size_t s2 = s3 * shape[3];
+        std::size_t s1 = s2 * shape[2];
+        std::size_t s0 = s1 * shape[1];
+        std::size_t os3 = 1;
+        std::size_t os2 = os3 * others.shape[3];
+        std::size_t os1 = os2 * others.shape[2];
+        std::size_t os0 = os1 * others.shape[1];
+        if (others.shape[0] == 1) os0 = 0;
+        if (others.shape[1] == 1) os1 = 0;
+        if (others.shape[2] == 1) os2 = 0;
+        if (others.shape[3] == 1) os3 = 0;
+        for (unsigned i0 = 0; i0 < shape[0]; ++i0) {
+            const std::size_t base0 = s0 * i0;
+            const std::size_t obase0 = os0 * i0;
+            for (unsigned i1 = 0; i1 < shape[1]; ++i1) {
+                const std::size_t base1 = base0+s1 * i1;
+                const std::size_t obase1 = obase0 + os1 * i1;            
+            for (unsigned i2 = 0; i2 < shape[2]; ++i2) {
+                    T *dst = data + base1 + i2 * s2;
+                    T *src = others.data + obase1 + i2 * os2;
+                    for (unsigned i3 = 0; i3 < shape[3]; ++i3) {
+                        dst[i3] += src[i3 * os3];
+                    }
+                }
+            }
+        }
+
         return *this;
     }
 };
